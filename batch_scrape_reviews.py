@@ -467,7 +467,7 @@ if __name__ == "__main__":
     input("\n🚀 Press Enter to start batch scraping...\n")
     
     try:
-        results = batch_scrape_all_clinics(max_workers=max_workers)
+        results = batch_scrape_all_clinics(max_workers=max_workers, headless=False)
     except KeyboardInterrupt:
         print("\n\n⚠️  Scraping interrupted by user!")
         print("💡 You can resume by running the script again - completed clinics will be skipped.")
