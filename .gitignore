@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+venv/
+ENV/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+reviews_data/*.json
+*.json
+!test_*.json
+!ivf_clinics_list.csv
+
+# Logs
+*.log
+
+# Browser drivers
+chromedriver
+geckodriver
+
+# Output files
+*.html
+*.zip
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
