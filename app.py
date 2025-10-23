@@ -48,10 +48,54 @@ def load_data():
     df_clean = df.dropna(subset=['Latitude', 'Longitude'])
     return df_clean
 
+def detect_brand(clinic_name):
+    """Detect which brand/chain a clinic belongs to based on its name"""
+    if pd.isna(clinic_name):
+        return 'Independent'
+    
+    clinic_name_lower = clinic_name.lower()
+    
+    # Check for major brands (order matters - check most specific first)
+    if 'nova ivf' in clinic_name_lower or 'nova fertility' in clinic_name_lower:
+        return 'Nova IVF'
+    elif 'indira ivf' in clinic_name_lower:
+        return 'Indira IVF'
+    elif 'oasis fertility' in clinic_name_lower or 'oasis ivf' in clinic_name_lower:
+        return 'Oasis Fertility'
+    elif 'hegde fertility' in clinic_name_lower or 'hegde ivf' in clinic_name_lower:
+        return 'Hegde Fertility'
+    elif 'padmaja' in clinic_name_lower and ('ivf' in clinic_name_lower or 'fertility' in clinic_name_lower):
+        return 'Dr Padmaja'
+    elif 'art fertility' in clinic_name_lower:
+        return 'ART Fertility'
+    elif 'ferty9' in clinic_name_lower:
+        return 'Ferty9'
+    else:
+        return 'Independent'
+
 df = load_data()
+# Add brand column
+df['Brand'] = df['Clinic Name'].apply(detect_brand)
 
 # Sidebar filters
 st.sidebar.header("🔍 Filter Options")
+
+# Brand/Chain filter
+st.sidebar.subheader("🏢 Filter by Brand/Chain")
+all_brands = sorted(df['Brand'].unique().tolist())
+# Move 'Independent' to the end if it exists
+if 'Independent' in all_brands:
+    all_brands.remove('Independent')
+    all_brands.append('Independent')
+
+selected_brands = st.sidebar.multiselect(
+    "Select Brand(s)",
+    options=all_brands,
+    default=all_brands,
+    help="Select one or more clinic chains to display"
+)
+
+st.sidebar.markdown("---")
 
 # City filter
 cities = ['All'] + sorted(df['City Search'].unique().tolist())
@@ -84,6 +128,13 @@ has_website = st.sidebar.checkbox("Only show clinics with website", value=False)
 has_phone = st.sidebar.checkbox("Only show clinics with phone number", value=False)
 
 st.sidebar.markdown("---")
+st.sidebar.markdown("### 🏢 Major Chains")
+brand_counts = df['Brand'].value_counts()
+for brand, count in brand_counts.head(7).items():
+    if brand != 'Independent':
+        st.sidebar.markdown(f"**{brand}:** {count} clinics")
+
+st.sidebar.markdown("---")
 st.sidebar.markdown("### 🗺️ Map Legend")
 st.sidebar.markdown("""
 **Review Count Badges:**
@@ -107,6 +158,10 @@ st.sidebar.info(f"Total clinics in database: **{len(df)}**")
 
 # Apply filters
 filtered_df = df.copy()
+
+# Brand filter
+if selected_brands:
+    filtered_df = filtered_df[filtered_df['Brand'].isin(selected_brands)]
 
 if selected_city != 'All':
     filtered_df = filtered_df[filtered_df['City Search'] == selected_city]
@@ -167,6 +222,7 @@ if len(filtered_df) > 0:
     # Add markers (no clustering to show individual counts)
     for idx, row in filtered_df.iterrows():
         clinic_name = row['Clinic Name']
+        brand = row['Brand']
         address = row['Address']
         phone = row['Phone'] if pd.notna(row['Phone']) else 'N/A'
         website = row['Website'] if pd.notna(row['Website']) else 'N/A'
@@ -174,11 +230,16 @@ if len(filtered_df) > 0:
         total_ratings = int(row['Total Ratings']) if pd.notna(row['Total Ratings']) else 0
         city = row['City Search']
         
+        # Add brand badge if it's a chain
+        brand_badge = f'<span style="background-color: #3498db; color: white; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: bold;">{brand}</span>' if brand != 'Independent' else ''
+        
         # Create popup HTML
         popup_html = f"""
         <div style="font-family: Arial; width: 300px;">
             <h4 style="color: #2c3e50; margin-bottom: 10px;">{clinic_name}</h4>
+            {brand_badge}
             <hr style="margin: 5px 0;">
+            <p><b>Brand:</b> {brand}</p>
             <p><b>City:</b> {city}</p>
             <p><b>Address:</b> {address}</p>
             <p><b>Phone:</b> {phone}</p>
@@ -257,8 +318,8 @@ if len(filtered_df) > 0:
     st.subheader("📋 Clinic Details")
     
     # Prepare display dataframe
-    display_df = filtered_df[['Clinic Name', 'City Search', 'Address', 'Phone', 'Rating', 'Total Ratings', 'Website']].copy()
-    display_df.columns = ['Clinic Name', 'City', 'Address', 'Phone', 'Rating ⭐', 'Reviews 💬', 'Website']
+    display_df = filtered_df[['Clinic Name', 'Brand', 'City Search', 'Address', 'Phone', 'Rating', 'Total Ratings', 'Website']].copy()
+    display_df.columns = ['Clinic Name', 'Brand/Chain', 'City', 'Address', 'Phone', 'Rating ⭐', 'Reviews 💬', 'Website']
     
     # Sort by rating and total ratings
     display_df = display_df.sort_values(['Rating ⭐', 'Reviews 💬'], ascending=[False, False])
@@ -282,20 +343,37 @@ if len(filtered_df) > 0:
         mime="text/csv",
     )
     
-    # Statistics by city
+    # Statistics by city and brand
     if selected_city == 'All':
-        st.markdown("---")
-        st.subheader("📊 Statistics by City")
+        col1, col2 = st.columns(2)
         
-        city_stats = filtered_df.groupby('City Search').agg({
-            'Clinic Name': 'count',
-            'Rating': 'mean',
-            'Total Ratings': 'sum'
-        }).round(2)
-        city_stats.columns = ['Number of Clinics', 'Average Rating', 'Total Reviews']
-        city_stats = city_stats.sort_values('Number of Clinics', ascending=False)
+        with col1:
+            st.markdown("---")
+            st.subheader("📊 Statistics by City")
+            
+            city_stats = filtered_df.groupby('City Search').agg({
+                'Clinic Name': 'count',
+                'Rating': 'mean',
+                'Total Ratings': 'sum'
+            }).round(2)
+            city_stats.columns = ['Number of Clinics', 'Average Rating', 'Total Reviews']
+            city_stats = city_stats.sort_values('Number of Clinics', ascending=False)
+            
+            st.dataframe(city_stats, width='stretch')
         
-        st.dataframe(city_stats, width='stretch')
+        with col2:
+            st.markdown("---")
+            st.subheader("🏢 Statistics by Brand/Chain")
+            
+            brand_stats = filtered_df.groupby('Brand').agg({
+                'Clinic Name': 'count',
+                'Rating': 'mean',
+                'Total Ratings': 'sum'
+            }).round(2)
+            brand_stats.columns = ['Number of Clinics', 'Average Rating', 'Total Reviews']
+            brand_stats = brand_stats.sort_values('Number of Clinics', ascending=False)
+            
+            st.dataframe(brand_stats, width='stretch')
 
 else:
     st.warning("⚠️ No clinics found matching your filter criteria. Please adjust the filters.")
